@@ -18,6 +18,7 @@ from .money import to_money
 from .transactions import Deposit, LoanDisbursement, LoanRepayment, Withdrawal
 
 
+# Base class: account types reuse balance, ledger, and guarded transaction logic.
 class Account:
     product = "account"
     allowed_kinds = frozenset({"deposit", "interest"})
@@ -25,6 +26,7 @@ class Account:
     def __init__(self, number, owner):
         self.__number = number
         self.__owner = owner
+        # Encapsulation: only guarded posting code can change the private balance.
         self.__balance = to_money("0.00")     # name-mangled private state
         self.__ledger = []
         self.__open = True
@@ -52,6 +54,7 @@ class Account:
     def deposit(self, amount, note=""):
         return self._post_transaction(Deposit(amount, note))
 
+    # Polymorphism: subclasses provide their rate through _annual_rate().
     def post_interest(self):
         """Template method: same message, rate supplied by each subclass."""
         if not self.__open or self.__balance <= 0:
@@ -93,6 +96,7 @@ class Account:
         return entry
 
 
+# Inheritance: only products that support withdrawals inherit this behavior.
 class Withdrawable(Account):
     """Only accounts that truly support withdrawals inherit withdraw()."""
     allowed_kinds = frozenset({"deposit", "withdrawal", "interest"})
@@ -101,6 +105,7 @@ class Withdrawable(Account):
         return self._post_transaction(Withdrawal(amount, note))
 
 
+# Inheritance: savings adds its rate and minimum-balance rule to Withdrawable.
 class SavingsAccount(Withdrawable):
     product = "savings"
     MINIMUM_BALANCE = to_money("5000.00")
@@ -115,6 +120,7 @@ class SavingsAccount(Withdrawable):
                 f"savings floor is UGX {self.MINIMUM_BALANCE:,.2f}")
 
 
+# Inheritance: fixed deposits inherit Account directly, so they have no withdraw().
 class FixedDepositAccount(Account):
     """Deliberately NOT Withdrawable: it never promises withdraw()."""
     product = "fixed_deposit"
@@ -123,6 +129,7 @@ class FixedDepositAccount(Account):
         return Decimal("0.09")
 
 
+# Inheritance: loans reuse Account posting while defining debt-specific rules.
 class LoanAccount(Account):
     """Balance tracks outstanding debt (positive). Not withdrawable."""
     product = "loan"
